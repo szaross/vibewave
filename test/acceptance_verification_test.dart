@@ -118,6 +118,11 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> selectTab(WidgetTester tester, String navKey) async {
+    await tester.tap(find.byKey(Key(navKey)));
+    await tester.pump();
+  }
+
   group('R1 Acceptance: Customizable 3-Axis Accelerometer Control & Visualization', () {
     testWidgets(
       'visualizes all 3 axes and modulates ONLY mapped targets across presets',
@@ -138,7 +143,7 @@ void main() {
           gyroscope: gyroController.stream,
         );
 
-        // 3-Axis visualizer is always visible in default UI.
+        // 3-Axis visualizer is visible on the Play page.
         expect(find.byKey(const Key('axis_visualizer')), findsOneWidget);
         expect(find.byKey(const Key('axis_3d_gizmo')), findsOneWidget);
         expect(find.byKey(const Key('axis_meter_x')), findsOneWidget);
@@ -149,13 +154,20 @@ void main() {
         expect(player.isPlaying, isTrue);
 
         // 1. Default Classic Theremin: X -> vibrato, Y -> frequency, Z -> volume.
-        accelController.add(AccelerometerEvent(9.81, 9.81, -9.81, DateTime(2026)));
+        accelController.add(
+          AccelerometerEvent(9.81, 9.81, -9.81, DateTime(2026)),
+        );
         await tester.pump();
 
         expect(player.vibrato, greaterThan(0.5));
         expect(player.frequency, greaterThan(350.0));
         expect(player.volume, lessThan(0.55));
         expect(backend.volumes.last, closeTo(player.volume, 1e-9));
+
+        // Navigate to Motion page via bottom selector.
+        await selectTab(tester, 'nav_motion');
+        expect(find.byKey(const Key('motion_page')), findsOneWidget);
+        expect(find.byKey(const Key('axis_visualizer')), findsOneWidget);
 
         // 2. Select Expressive preset: X -> vibrato, Y -> volume, Z -> pan.
         //    Frequency is NOT mapped and MUST NOT change on accelerometer or gyro input.
@@ -167,7 +179,9 @@ void main() {
         player.setFrequency(440);
 
         gyroController.add(GyroscopeEvent(4.0, -4.0, 4.0, DateTime(2026)));
-        accelController.add(AccelerometerEvent(-9.81, 9.81, 9.81, DateTime(2026)));
+        accelController.add(
+          AccelerometerEvent(-9.81, 9.81, 9.81, DateTime(2026)),
+        );
         await tester.pump();
 
         expect(player.frequency, 440);
@@ -175,7 +189,6 @@ void main() {
 
         // 3. Select Space Filter Sweep preset:
         //    X -> lowPassCutoff, Y -> reverbMix, Z -> frequency.
-        //    Low-pass & reverb auto-enable so motion works audibly immediately.
         await tapWithScroll(
           tester,
           find.byKey(const Key('motion_preset_spaceFilter')),
@@ -185,7 +198,9 @@ void main() {
         expect(player.effects.reverb.enabled, isTrue);
 
         final prevCutoff = player.effects.lowPass.cutoffHz;
-        accelController.add(AccelerometerEvent(-9.81, 9.81, 9.81, DateTime(2026)));
+        accelController.add(
+          AccelerometerEvent(-9.81, 9.81, 9.81, DateTime(2026)),
+        );
         await tester.pump();
 
         expect(player.effects.lowPass.cutoffHz, lessThan(prevCutoff));
@@ -212,7 +227,9 @@ void main() {
         expect(player.effects.reverb.enabled, isFalse);
 
         final lockedFreq = player.frequency;
-        accelController.add(AccelerometerEvent(9.81, 9.81, -9.81, DateTime(2026)));
+        accelController.add(
+          AccelerometerEvent(9.81, 9.81, -9.81, DateTime(2026)),
+        );
         await tester.pump();
 
         expect(player.frequency, lockedFreq);
@@ -238,6 +255,7 @@ void main() {
           accelerometer: accelController.stream,
         );
         await tapWithScroll(tester, find.text('Start'));
+        await selectTab(tester, 'nav_motion');
 
         Future<void> selectAxisTarget(MotionAxis axis, AudioTarget target) async {
           final dropdown = find.byKey(Key('motion_axis_${axis.name}_dropdown'));
@@ -258,7 +276,9 @@ void main() {
         expect(player.motionMapping[MotionAxis.z].target, AudioTarget.vibrato);
 
         for (var i = 0; i < 6; i++) {
-          accelController.add(AccelerometerEvent(9.81, -9.81, 9.81, DateTime(2026)));
+          accelController.add(
+            AccelerometerEvent(9.81, -9.81, 9.81, DateTime(2026)),
+          );
           await tester.pump();
         }
 
@@ -266,18 +286,18 @@ void main() {
         expect(player.pan, lessThan(-0.5));
         expect(player.vibrato, greaterThan(0.7));
 
-        // Invert Axis X via UI and verify direction reverses cleanly.
         await tapWithScroll(
           tester,
           find.byKey(const Key('motion_axis_x_invert')),
         );
         expect(player.motionMapping[MotionAxis.x].inverted, isTrue);
 
-        accelController.add(AccelerometerEvent(9.81, -9.81, 9.81, DateTime(2026)));
+        accelController.add(
+          AccelerometerEvent(9.81, -9.81, 9.81, DateTime(2026)),
+        );
         await tester.pump();
         expect(player.frequency, lessThan(260.0));
 
-        // Direct API customization resets unmapped transient pan to neutral.
         player.setAxisMapping(
           MotionAxis.y,
           AudioTarget.volume,
@@ -293,7 +313,7 @@ void main() {
 
   group('R2 Acceptance: Integrated Sound Effects Pipeline', () {
     testWidgets(
-      'reverb, low-pass, high-pass, echo, and flanger can be enabled and adjusted via UI and API',
+      'reverb, low-pass, high-pass, echo, and flanger can be enabled and adjusted on the Effects page',
       (tester) async {
         final backend = _RecordingAudioBackend();
         final player = SynthPlayer(backend: backend);
@@ -301,6 +321,7 @@ void main() {
 
         await pumpHomeScreen(tester, player: player);
         await tapWithScroll(tester, find.text('Start'));
+        await selectTab(tester, 'nav_effects');
 
         final switches = [
           ('effect_reverb_switch', AudioEffectType.reverb),
@@ -387,15 +408,18 @@ void main() {
     );
   });
 
-  group('R3 Acceptance: Debug Mode & Sensor UI Cleanup', () {
+  group('R3 Acceptance: Debug Mode & Multi-Page Sensor UI Cleanup', () {
     testWidgets(
-      'VibeWaveApp starts with debug mode disabled, 3-axis visualizer visible, and no raw sensor fields',
+      'VibeWaveApp starts on Play page with bottom selector, 3-axis visualizer, and no raw sensor fields',
       (tester) async {
         await tester.pumpWidget(const VibeWaveApp());
 
         expect(find.text('VibeWave'), findsOneWidget);
+        expect(find.byKey(const Key('bottom_navigation_bar')), findsOneWidget);
+        expect(find.byKey(const Key('play_page')), findsOneWidget);
         expect(find.byKey(const Key('axis_visualizer')), findsOneWidget);
         expect(find.byKey(const Key('debug_mode_toggle')), findsOneWidget);
+        expect(find.byKey(const Key('nav_debug')), findsNothing);
         expect(find.byKey(const Key('debug_panel')), findsNothing);
         expect(find.textContaining('Gyroscope'), findsNothing);
         expect(find.textContaining('Accelerometer'), findsNothing);
@@ -405,7 +429,7 @@ void main() {
     );
 
     testWidgets(
-      'default UI hides raw sensor fields while accelerometer mapping works, and debug mode shows sensors & active effects',
+      'default UI hides raw sensor fields while accelerometer mapping works, and Debug page shows sensors & live active effects',
       (tester) async {
         final backend = _RecordingAudioBackend();
         final player = SynthPlayer(frequency: 440, backend: backend);
@@ -434,9 +458,9 @@ void main() {
         gyroController.add(GyroscopeEvent(1.23, -0.45, 0.67, DateTime(2026)));
         await tester.pump();
 
-        // Default Classic Theremin maps Y -> Frequency.
         expect(player.frequency, greaterThan(311.0));
 
+        // Toggle Debug Mode ON -> opens Debug tab automatically.
         await tester.tap(find.byKey(const Key('debug_mode_toggle')));
         await tester.pump();
 
@@ -459,6 +483,8 @@ void main() {
           findsOneWidget,
         );
 
+        // Switch to Effects tab, enable Reverb and Flanger, then return to Debug tab.
+        await selectTab(tester, 'nav_effects');
         await tapWithScroll(
           tester,
           find.byKey(const Key('effect_reverb_switch')),
@@ -468,6 +494,7 @@ void main() {
           find.byKey(const Key('effect_flanger_switch')),
         );
 
+        await selectTab(tester, 'nav_debug');
         expect(
           find.descendant(of: debugPanel, matching: find.text('None')),
           findsNothing,
@@ -481,10 +508,13 @@ void main() {
           findsOneWidget,
         );
 
+        // Disable Reverb on Effects tab, verify Debug tab reflects change.
+        await selectTab(tester, 'nav_effects');
         await tapWithScroll(
           tester,
           find.byKey(const Key('effect_reverb_switch')),
         );
+        await selectTab(tester, 'nav_debug');
         expect(
           find.descendant(of: debugPanel, matching: find.text('Reverb')),
           findsNothing,

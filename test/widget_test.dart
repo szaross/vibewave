@@ -88,16 +88,19 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('axis_visualizer')), findsOneWidget);
+      expect(find.byKey(const Key('bottom_navigation_bar')), findsOneWidget);
+      expect(find.byKey(const Key('play_page')), findsOneWidget);
 
       // Debug mode is OFF by default: no gyroscope or accelerometer readout fields.
       expect(find.byKey(const Key('debug_panel')), findsNothing);
       expect(find.textContaining('Gyroscope'), findsNothing);
       expect(find.textContaining('Accelerometer'), findsNothing);
 
-      // Enable debug mode via the AppBar action button.
+      // Enable debug mode via the AppBar action button -> switches to Debug page.
       await tester.tap(find.byKey(const Key('debug_mode_toggle')));
       await tester.pump();
 
+      expect(find.byKey(const Key('debug_page')), findsOneWidget);
       expect(find.byKey(const Key('debug_panel')), findsOneWidget);
       expect(find.textContaining('Gyroscope'), findsOneWidget);
       expect(find.textContaining('Accelerometer'), findsOneWidget);
