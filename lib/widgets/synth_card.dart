@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/frequency_scale.dart';
+import '../audio/motion_mapping.dart';
 import '../audio/synth_player.dart';
 import '../audio/waveform.dart';
+import 'axis_visualizer.dart';
 
 class SynthCard extends StatefulWidget {
   const SynthCard({super.key, required this.player});
@@ -57,6 +59,13 @@ class _SynthCardState extends State<SynthCard> {
       listenable: _player,
       builder: (context, _) {
         final isPlaying = _player.isPlaying;
+        final freqAxis = _player.motionMapping.axisForTarget(
+          AudioTarget.frequency,
+        );
+        final vibratoAxis = _player.motionMapping.axisForTarget(
+          AudioTarget.vibrato,
+        );
+
         return Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -96,8 +105,28 @@ class _SynthCardState extends State<SynthCard> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('Frequency', style: textTheme.labelLarge),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Frequency',
+                              style: textTheme.labelLarge,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (freqAxis != null) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _AxisBadge(axis: freqAxis),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       '${_player.frequency.round()} Hz',
                       style: textTheme.labelLarge?.copyWith(
@@ -107,6 +136,7 @@ class _SynthCardState extends State<SynthCard> {
                   ],
                 ),
                 Slider(
+                  key: const Key('synth_frequency_slider'),
                   value: sliderFromFrequency(_player.frequency).clamp(0.0, 1.0),
                   onChanged: (position) =>
                       _player.setFrequency(frequencyFromSlider(position)),
@@ -115,26 +145,73 @@ class _SynthCardState extends State<SynthCard> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Modulation (Gyro)',
-                        style: textTheme.labelLarge,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Vibrato',
+                              style: textTheme.labelLarge,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (vibratoAxis != null) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _AxisBadge(axis: vibratoAxis),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
-                      '${(_player.modulation * 100).round()}%',
+                      '${(_player.vibrato * 100).round()}%',
                       style: textTheme.labelLarge?.copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: _player.modulation),
+                Slider(
+                  key: const Key('synth_vibrato_slider'),
+                  value: _player.vibrato.clamp(0.0, 1.0),
+                  onChanged: _player.setVibrato,
+                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _AxisBadge extends StatelessWidget {
+  const _AxisBadge({required this.axis});
+
+  final MotionAxis axis;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = axisColor(axis);
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.7)),
+      ),
+      child: Text(
+        'Axis ${axis.label}',
+        style: textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
